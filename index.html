@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#8cc4ee">
+<title>NULLS ONLY UP · fan game</title>
+<meta name="description" content="Unofficial Nulls fan game. Climb a sky tower of giant Nulls items. No wallet, no signup.">
+<meta property="og:title" content="NULLS ONLY UP">
+<meta property="og:description" content="Climb the sky of giant Nulls items. Free fan game, no wallet, no signup.">
+<meta property="og:image" content="assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden">
+  <div id="meter"><div id="meterFill"></div><div id="meterBest"></div><div id="meterDot"></div></div>
+  <div id="hText"><div id="hNow">0.0<span>m</span></div><div id="hBest">best 0.0 m</div><div id="hTime">0:00</div></div>
+  <div id="toast"></div>
+  <button id="btnPause" aria-label="menu">II</button>
+</div>
+<div id="touch" class="hidden">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <button id="btnJump" aria-label="jump">JUMP</button>
+</div>
+<div id="scrStart" class="scr">
+  <div class="card">
+    <img src="assets/wordmark.png" alt="nulls" class="wm">
+    <h1>ONLY UP</h1>
+    <p class="sub">climb the sky. don't look down.</p>
+    <button id="btnPlay" class="big">PRESS START</button>
+    <div class="ctl" id="ctlDesk">WASD / arrows move &middot; SPACE jump &middot; drag mouse to look</div>
+    <div class="ctl" id="ctlTouch">left thumb move &middot; JUMP button &middot; drag right side to look</div>
+    <div class="fine">unofficial fan game for <b>@nullsxyz</b>. no wallet. no signup.</div>
+  </div>
+</div>
+<div id="scrPause" class="scr hidden">
+  <div class="card">
+    <h2>PAUSED</h2>
+    <button id="btnResume" class="big">RESUME GAME</button>
+    <button id="btnRestart">restart from bottom</button>
+    <button id="btnSound">sound: on</button>
+  </div>
+</div>
+<div id="scrWin" class="scr hidden">
+  <div class="card">
+    <div class="tag">DO NOT ERASE</div>
+    <h2>SAVED.</h2>
+    <p id="winStats"></p>
+    <button id="btnAgain" class="big">CLIMB AGAIN</button>
+    <div class="fine">unofficial fan game for <b>@nullsxyz</b></div>
+  </div>
+</div>
+<div id="loading">LOADING&hellip;</div>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>
