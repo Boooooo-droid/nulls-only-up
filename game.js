@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { World, collide, PR, PH } from './physics.js?v=1';
-import { buildLevel, setAniso, tex, canvasTex } from './level.js?v=1';
+import { World, collide, PR, PH } from './physics.js?v=2';
+import { buildLevel, setAniso, tex, canvasTex } from './level.js?v=2';
+import { createNull, SUN as MSUN } from './model.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const QA = location.search.includes('qa');
@@ -86,13 +87,10 @@ const L = buildLevel(scene, world);
 const TOP = L.goalPos.y;
 
 /* ---------- player ---------- */
-const nullTex = tex('assets/null.png');
-const SPR_H = 1.78, SPR_W = SPR_H * 392 / 1096;
-const pgeo = new THREE.PlaneGeometry(SPR_W, SPR_H); pgeo.translate(0, SPR_H / 2, 0);
-const pmat = new THREE.MeshBasicMaterial({ map: nullTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, fog: true });
 const pivot = new THREE.Group(); scene.add(pivot);
 const bodyG = new THREE.Group(); pivot.add(bodyG);
-const sprite = new THREE.Mesh(pgeo, pmat); bodyG.add(sprite); sprite.renderOrder = 2;
+const NUL = createNull(); bodyG.add(NUL.root);
+MSUN.dir.copy(SUN_DIR);
 // blob shadow
 const blobT = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.6, 'rgba(0,0,0,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: false }));
@@ -113,7 +111,7 @@ function puff(x, y, z, n, power) {
 
 const P = { p: new THREE.Vector3(), v: new THREE.Vector3(), grounded: false, ground: null, coyote: 0, buffer: 0, jumpHeld: false, jumping: false, prev: new THREE.Vector3(), airMaxY: 0, lastGroundY: 0 };
 const T = { RUN: 6.6, ACC: 46, DEC: 58, AIRACC: 20, JUMP: 12.3, G: 30, FALLG: 1.3, CUTG: 2.4, TERM: 40, COYOTE: 0.13, BUFFER: 0.15 };
-const anim = { sy: 1, svy: 0, face: 1, faceS: 1, phase: 0, lean: 0, bob: 0, tilt: 0, landT: 0, step: 0 };
+const anim = { sy: 1, svy: 0, yaw: 0, yawV: 0, phase: 0, lean: 0, landT: 0, step: 0 };
 
 /* ---------- input ---------- */
 const keys = new Set();
@@ -310,29 +308,25 @@ function updateCamera(dt, rp) {
 /* ---------- character animation ---------- */
 function updateAnim(dt, rp) {
   pivot.position.copy(rp);
-  pivot.rotation.y = cam.yaw;
-  camRight.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
-  const sp = Math.hypot(P.v.x, P.v.z), sv = P.v.x * camRight.x + P.v.z * camRight.z;
-  if (sv > 0.8) anim.face = 1; else if (sv < -0.8) anim.face = -1;
-  anim.faceS += (anim.face - anim.faceS) * (1 - Math.exp(-dt * 16));
-  const fs = Math.sign(anim.faceS || 1) * Math.max(0.18, Math.abs(anim.faceS));
+  const sp = Math.hypot(P.v.x, P.v.z);
+  // face the movement direction (smooth turn, shortest way)
+  if (sp > 0.6) { const want = Math.atan2(P.v.x, P.v.z); let d = want - anim.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const k = 1 - Math.exp(-dt * (P.grounded ? 14 : 7)); const step = d * k; anim.yawV = step / Math.max(dt, 1e-4); anim.yaw += step; } else anim.yawV *= Math.exp(-dt * 8);
+  pivot.rotation.y = anim.yaw;
   // landing squash
   if (landedEvt) { const v = landedEvt.v; anim.svy -= Math.min(9, 1.5 + v * 0.42); const n = Math.min(14, 4 + Math.floor(v * 0.6)); puff(P.p.x, P.p.y, P.p.z, n, Math.min(1.6, 0.5 + v / 14)); if (v > 4) blip(160, 70, 0.09, 0.06, 'triangle'); if (v > 10) cam.dip = Math.min(0.35, (v - 10) * 0.02); landedEvt = null; }
   // spring
   anim.svy += (-(anim.sy - 1) * 240 - anim.svy * 18) * dt; anim.sy += anim.svy * dt; anim.sy = Math.max(0.7, Math.min(1.32, anim.sy));
-  let sy = anim.sy, bob = 0, tilt = 0;
-  const run = P.grounded ? Math.min(1, sp / T.RUN) : 0;
-  if (P.grounded && sp > 0.4) {
-    const prevPh = anim.phase; anim.phase += dt * (8 + sp * 1.25);
-    bob = Math.abs(Math.sin(anim.phase)) * 0.085 * run; tilt = Math.sin(anim.phase) * 0.055 * run;
-    sy *= 1 - 0.035 * run * Math.abs(Math.cos(anim.phase));
-    if (Math.floor(prevPh / Math.PI) !== Math.floor(anim.phase / Math.PI) && run > 0.6) { puff(P.p.x, P.p.y, P.p.z, 1, 0.35); }
-  } else if (!P.grounded) { sy *= 1 + Math.max(-0.06, Math.min(0.08, P.v.y * 0.006)); anim.phase = 0; }
-  // lean into lateral velocity
-  const leanT = -Math.max(-1, Math.min(1, sv / T.RUN)) * 0.1; anim.lean += (leanT - anim.lean) * (1 - Math.exp(-dt * 10));
-  const sx = 1 / Math.sqrt(sy);
-  bodyG.position.y = bob; bodyG.rotation.z = anim.lean + tilt;
-  sprite.scale.set(sx * fs, sy, 1);
+  let sy = anim.sy;
+  if (!P.grounded) sy *= 1 + Math.max(-0.05, Math.min(0.06, P.v.y * 0.005));
+  const squash = Math.max(0, 1 - sy); // 0..0.3
+  const ss = 1 - squash * 0.45, sx = 1 / Math.sqrt(Math.max(0.5, sy > 1 ? sy : ss));
+  NUL.body.scale.set(sx, sy > 1 ? sy : ss, sx);
+  // bank into turns
+  const leanT = Math.max(-0.22, Math.min(0.22, -anim.yawV * 0.035 * Math.min(1, sp / T.RUN))); anim.lean += (leanT - anim.lean) * (1 - Math.exp(-dt * 10));
+  bodyG.rotation.z = anim.lean;
+  // footstep dust
+  if (P.grounded && sp > 4) { const prevPh = anim.phase; anim.phase = NUL.st.ph; if (Math.floor(prevPh / Math.PI) !== Math.floor(anim.phase / Math.PI)) puff(P.p.x, P.p.y, P.p.z, 1, 0.35); } else anim.phase = NUL.st.ph;
+  NUL.update(dt, { grounded: P.grounded, speed: sp, vy: P.v.y, land: Math.min(1, squash * 3.2) });
   // blob shadow
   const gb = world.groundBelow(rp.x, rp.z, rp.y + 0.05); const hgt = rp.y - gb.y;
   blob.position.set(rp.x, gb.y + 0.03, rp.z); const bs = Math.max(0.3, 1.0 - hgt * 0.04) * (0.9 + 0.1 * (2 - sy)); blob.scale.set(bs * 1.1, bs * 0.9, 1); blob.material.opacity = Math.max(0.15, 1 - hgt * 0.035);

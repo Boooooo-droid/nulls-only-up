@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script></head>
+<body><canvas id="c" width="1600" height="560"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { createNull, SUN } from './model.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setClearColor(0xffffff); r.autoClear = false;
+const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1));
+const N = createNull(); scene.add(N.root);
+const cam = new THREE.PerspectiveCamera(14, 400 / 560, 0.1, 100);
+window.render = (views, pose, cy = 0.95, cz = 8.2, ly = 0.9) => {
+  if (pose) N.update(pose.dt || 0.5, pose); 
+  r.clear();
+  views.forEach((yaw, i) => { N.root.rotation.y = yaw; N.root.updateMatrixWorld(true); cam.position.set(0, cy, cz); cam.lookAt(0, ly, 0); r.setViewport(i * 400, 0, 400, 560); r.setScissor(i * 400, 0, 400, 560); r.setScissorTest(true); r.render(scene, cam); });
+  return true;
+};
+window.N = N; window.ready = true;
+window.poseSheet = (list) => { r.clear(); list.forEach((ps, i) => { for (let k = 0; k < 30; k++) N.update(1/30, ps); if (ps.ph !== undefined) { N.st.ph = ps.ph; N.update(0.0001, ps); } N.root.rotation.y = ps.yaw ?? 1.5708; N.root.updateMatrixWorld(true); cam.position.set(0, 0.95, 8.2); cam.lookAt(0, 0.9, 0); r.setViewport(i * 200, 0, 200, 560); r.setScissor(i * 200, 0, 200, 560); r.setScissorTest(true); cam.aspect = 200/560; cam.updateProjectionMatrix(); r.render(scene, cam); }); return true; };
+</script></body></html>
